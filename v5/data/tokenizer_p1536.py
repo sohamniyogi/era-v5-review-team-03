@@ -59,7 +59,9 @@ def token_bytes(path: Optional[str] = None, verify: bool = True) -> List[bytes]:
         except UnicodeEncodeError: raise ValueError(f"vocab entry {s!r} (id {i}) has a character outside the ByteLevel table") from None
     for a in t["added_tokens"]:
         if bad_id(a["id"]): raise ValueError(f"added token {a['content']!r} has id {a['id']!r}, outside 0..{VOCAB - 1}")
-        out[a["id"]] = a["content"].encode("utf-8")
+        c = a["content"].encode("utf-8")
+        if out[a["id"]] not in (None, c): raise ValueError(f"added token {a['content']!r} (id {a['id']}) differs from model.vocab's {out[a['id']]!r}")
+        out[a["id"]] = c
     missing = [i for i, b in enumerate(out) if b is None]
     if missing: raise ValueError(f"{len(missing)} ids without a token, first {missing[:5]}")
     n_special = sum(1 for a in t["added_tokens"] if a.get("special"))

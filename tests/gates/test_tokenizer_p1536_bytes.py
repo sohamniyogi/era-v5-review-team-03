@@ -37,8 +37,10 @@ import numpy as np
 def _fake(tmp_path, edit=None):
     """A tokenizer.json with p1536's shape: 131,072 ByteLevel vocab strings, 356 special tokens, EOS at 130822."""
     vocab = {str(i): i for i in range(tk.VOCAB)}
-    added = [{"id": tk.VOCAB - 1 - k, "content": f"<|s{k}|>", "special": True} for k in range(tk.N_SPECIAL - 1)]
+    ids = [i for i in range(tk.VOCAB - 1, -1, -1) if i != tk.EOS][:tk.N_SPECIAL - 1]          # the top ids, EOS's slot left for EOS
+    added = [{"id": i, "content": f"<|s{k}|>", "special": True} for k, i in enumerate(ids)]
     added.append({"id": tk.EOS, "content": tk.EOS_TEXT, "special": True})
+    for a in added: vocab.pop(str(a["id"])); vocab[a["content"]] = a["id"]          # as in p1536: every special token is also a vocab entry
     t = {"model": {"vocab": vocab}, "added_tokens": added}
     if edit: edit(t)
     p = tmp_path / "tokenizer.json"; p.write_text(json.dumps(t, ensure_ascii=False))
@@ -56,8 +58,9 @@ def test_fake_file_loads_and_the_largest_id_is_filled(tmp_path):
     (lambda t: t["model"]["vocab"].update({"x": 5}), "appears twice"),
     (lambda t: t["model"]["vocab"].update({" a": 0}) or t["model"]["vocab"].pop("0"), "outside the ByteLevel table"),
     (lambda t: t["model"]["vocab"].pop("9"), "ids without a token"),
-    (lambda t: t["added_tokens"][-1].update(content="</s>"), "EOS must be"),
+    (lambda t: t["added_tokens"][-1].update(content="</s>") or t["model"]["vocab"].update({"</s>": t["model"]["vocab"].pop(tk.EOS_TEXT)}), "EOS must be"),
     (lambda t: t["added_tokens"][0].update(special=False), "355 special tokens"),
+    (lambda t: t["added_tokens"][1].update(content="<|other|>"), "differs from model.vocab"),
 ])
 def test_bad_files_give_a_named_error_not_a_bare_index_or_key_error(tmp_path, edit, msg):
     with pytest.raises(ValueError, match=msg):
@@ -109,7 +112,7 @@ real = pytest.mark.skipif(not (os.environ.get("V5_TOKENIZER") and os.path.exists
 
 @real
 def test_frozen_file_eos_specials_largest_id():
-    t = json.load(open(os.environ["V5_TOKENIZER"], encoding="utf-8"))
+    with open(os.environ["V5_TOKENIZER"], encoding="utf-8") as f: t = json.load(f)
     tb = tk.token_bytes()
     assert tb[tk.EOS] == b"<|endoftext|>" and sum(a["special"] for a in t["added_tokens"]) == tk.N_SPECIAL
     last = {a["id"]: a["content"] for a in t["added_tokens"]}.get(tk.VOCAB - 1)
@@ -131,3 +134,28 @@ def test_encode_then_bytes_gives_the_normalized_text():
     assert tok.encode("", add_special_tokens=False).ids == [] and len(tok.encode("a", add_special_tokens=False).ids) == 1
     s = "ന്‍"
     assert sum(len(tb[i]) for i in tok.encode(s, add_special_tokens=False).ids) == 3 < len(s.encode())   # bytes counted are the normalized ones
+
+
+@real
+@pytest.mark.skipif(not os.environ.get("V5_SAMPLE_1PCT"), reason="V5_SAMPLE_1PCT (the unzipped sample-1pct-p1536-v1 folder) not set")
+def test_table_rebuilds_every_document_of_sample_1pct():
+    """The production check: TSAI's p1536 shards (brahmic_u32_v2: 256 uint32 header words, then tokens; idx = doc_count+1 offsets after the header).
+    For every document the table's bytes equal tokenizers' decode, it ends in EOS, and no special id sits inside it."""
+    tokenizers = pytest.importorskip("tokenizers")
+    import glob
+    tok = tokenizers.Tokenizer.from_file(os.environ["V5_TOKENIZER"])
+    with open(os.environ["V5_TOKENIZER"], encoding="utf-8") as f: special = {a["id"] for a in json.load(f)["added_tokens"]}
+    tb = tk.token_bytes(); docs = 0
+    shards = sorted(glob.glob(os.path.join(os.environ["V5_SAMPLE_1PCT"], "shards", "*.json")))
+    assert shards
+    for j in shards:
+        with open(j) as f: m = json.load(f)
+        d = os.path.dirname(j); a = np.fromfile(os.path.join(d, m["payload_uri"]), dtype=np.uint32)
+        assert m["tokenizer_sha256"] == tk.P1536_SHA256 and a[0] == 20261025 and int(a[2]) == m["token_count"]
+        ids = a[256:]; idx = np.load(os.path.join(d, m["index_uri"]))
+        assert len(ids) == m["token_count"] and len(idx) == m["doc_count"] + 1 and idx[-1] == len(ids) and int(ids.max()) < tk.VOCAB
+        for s, e in zip(idx[:-1], idx[1:]):
+            body = ids[s:e - 1]; docs += 1
+            assert ids[e - 1] == tk.EOS and not any(int(i) in special for i in body), (m["shard_id"], int(s))
+            assert b"".join(tb[int(i)] for i in body) == tok.decode(body.tolist(), skip_special_tokens=False).encode(), (m["shard_id"], int(s))
+    assert docs == sum(json.load(open(j))["doc_count"] for j in shards)
