@@ -1,0 +1,62 @@
+{
+ "team": "team03-tokenizer",
+ "files": [
+  {
+   "file": "v5/data/tokenizer_p1536.py",
+   "lines": 47,
+   "sha256": "503fa27cd7fa48c42712293dcface10aec49f0f46c3696c5efe2326c67aed7d9",
+   "rewritten": true,
+   "kind": "module"
+  },
+  {
+   "file": "v5/model/embedding_head.py",
+   "lines": 256,
+   "sha256": "b12c6a20ef0554d8034e0eeaf0fd30eef1b9d18da97d5c56c0710e1accac1459",
+   "rewritten": true,
+   "kind": "helper"
+  },
+  {
+   "file": "v5/model/norms.py",
+   "lines": 55,
+   "sha256": "b4a0ee3d178aace7f902edb522557d2faa29ec43669fb2372be182d570ba82f6",
+   "rewritten": true,
+   "kind": "helper"
+  },
+  {
+   "file": "v5/__init__.py",
+   "lines": 1,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "rewritten": false,
+   "kind": "helper"
+  },
+  {
+   "file": "v5/data/__init__.py",
+   "lines": 1,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "rewritten": false,
+   "kind": "helper"
+  },
+  {
+   "file": "v5/model/__init__.py",
+   "lines": 1,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "rewritten": false,
+   "kind": "helper"
+  },
+  {
+   "file": "tests/gates/test_tokenizer_p1536_bytes.py",
+   "lines": 30,
+   "sha256": "271414f4b721913ec1b8456be7ceafc4269d31c03a6d2d6ff27a456143f391f1",
+   "rewritten": false,
+   "kind": "test"
+  },
+  {
+   "file": "README.md",
+   "lines": 39,
+   "sha256": "f5ce4c17986d465fe4a304531f2ef6f799c805a32590465be9dd4872fd29a51b",
+   "rewritten": false,
+   "kind": "readme"
+  }
+ ],
+ "missing": []
+}
